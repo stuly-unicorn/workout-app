@@ -1,5 +1,9 @@
 // Keeps the whole app on the phone, so it opens without internet. A new version is fetched in the background and used at the next start.
-const NAME = 'workout-e2b9cf6091', FILES = ['./', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
+const NAME = 'workout-ba24668e6e', FILES = ['./', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(NAME).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((n) => n.startsWith('workout-') && n !== NAME).map((n) => caches.delete(n)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => { if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return; e.respondWith(caches.open(NAME).then(async (c) => (await c.match(e.request.mode === 'navigate' ? './' : e.request, { ignoreSearch: true })) ?? fetch(e.request))); });
+
+// Notifications. A tap opens the right page. An app that is already open reloads its feed
+self.addEventListener('push', (e) => { let n = {}; try { n = e.data.json(); } catch { /* still show something, or the phone stops allowing them */ } const show = self.registration.showNotification(String(n.t ?? 'Workouts'), { body: String(n.b ?? ''), icon: 'icon-180.png', tag: n.tag, data: { u: n.u } }); e.waitUntil(Promise.all([show, self.clients.matchAll({ type: 'window' }).then((l) => l.forEach((c) => c.postMessage({ news: true })))])); });
+self.addEventListener('notificationclick', (e) => { e.notification.close(); const u = /^#\/[\w/-]*$/.test(e.notification.data?.u) ? e.notification.data.u : '#/'; e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (l) => { const c = l[0]; if (!c) return self.clients.openWindow('./' + u); c.postMessage({ go: u }); await c.focus(); })); });
